@@ -118,12 +118,12 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <header className="mx-auto flex max-w-xl items-center justify-between gap-2 px-3 py-3">
-        <Link to="/" className="font-display text-stroke text-2xl leading-none text-gold">STOCK<span className="text-foreground">BALL</span></Link>
-        <nav className="flex gap-1.5">
+      <header className="mx-auto grid max-w-3xl grid-cols-1 items-center gap-3 px-3 py-3 sm:flex sm:justify-between">
+        <Link to="/" className="min-w-0 text-center font-display text-stroke text-2xl leading-none text-gold">STOCK<span className="text-foreground">BALL</span></Link>
+        <nav className="grid min-w-0 grid-cols-5 gap-1.5 sm:flex">
           {([["/", "⚽ Play"], ["/swap", "⚡ Swap"], ["/lend", "🏦 Lend"], ["/portfolio", "💼 Wallet"], ["/leaderboard", "🏆 Ranks"]] as const).map(([to, label]) => (
             <Link key={to} to={to} activeOptions={{ exact: true }}
-              className="chunky chunky-press rounded-xl bg-secondary px-2.5 py-1 text-xs font-black"
+              className="chunky chunky-press min-w-0 rounded-xl bg-secondary px-1 py-2 text-center text-xs font-black sm:px-2.5 sm:py-1"
               activeProps={{ className: "bg-primary text-primary-foreground" }}>{label}</Link>
           ))}
         </nav>

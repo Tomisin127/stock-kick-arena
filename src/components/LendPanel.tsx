@@ -40,7 +40,8 @@ function useOpportunities() {
       ]);
       const pools: { status: string; result?: unknown }[] = [];
       for (let i = 0; i < calls.length; i += 150) {
-        const part = await baseClient.multicall({ allowFailure: true, contracts: calls.slice(i, i + 150) }).catch(() => []);
+        const batch = calls.slice(i, i + 150);
+        const part = await baseClient.multicall({ allowFailure: true, contracts: batch }).catch(() => batch.map(() => ({ status: "failure" })));
         pools.push(...(part as { status: string; result?: unknown }[]));
       }
       B20_TOKENS.forEach((t, i) => {

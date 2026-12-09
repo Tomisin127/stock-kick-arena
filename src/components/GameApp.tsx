@@ -308,15 +308,17 @@ function WalletBadge({ wallet }: { wallet: Wallet | null }) {
   if (!wallet.authed) return null;
   const a = wallet.address;
   return (
-    <div className="chunky flex items-center gap-2 rounded-xl bg-muted px-3 py-1 text-xs font-bold">
+    <div className="chunky flex min-w-0 items-center gap-2 rounded-xl bg-muted px-3 py-1 text-xs font-bold">
       {a && (
         <button
           aria-label="Copy wallet address"
           title={copied ? "Copied!" : "Copy full address"}
-          onClick={() => {
-            navigator.clipboard?.writeText(a).catch(() => {});
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(a);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            } catch { setCopied(false); }
           }}
           className="chunky chunky-press flex items-center gap-1 rounded-lg bg-secondary px-2 py-1 text-muted-foreground"
         >
@@ -324,8 +326,8 @@ function WalletBadge({ wallet }: { wallet: Wallet | null }) {
           <span className="text-[10px]">{copied ? "COPIED" : "COPY"}</span>
         </button>
       )}
-      <button onClick={wallet.logout} className="text-left">
-        <div>{wallet.email}</div>
+      <button onClick={wallet.logout} className="min-w-0 text-left">
+        <div className="truncate">{wallet.email}</div>
         <div className="text-muted-foreground">{a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "creating wallet…"} · Sign out</div>
       </button>
     </div>

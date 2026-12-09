@@ -151,11 +151,12 @@ export function TokenSelect({ tokens, balances, value, onChange }: {
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const current = tokens.find((t) => t.symbol === value) ?? tokens[0]!;
+  const current = tokens.find((t) => t.symbol === value) ?? tokens[0];
   const list = useMemo(() => tokens
     .filter((t) => (t.symbol + " " + t.name).toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => (balances.get(b.symbol) ?? 0) - (balances.get(a.symbol) ?? 0) || a.symbol.localeCompare(b.symbol)),
     [tokens, q, balances]);
+  if (!current) return null;
   return (
     <div className="relative shrink-0">
       <button type="button" onClick={() => { setOpen((o) => !o); setQ(""); }}
@@ -169,7 +170,7 @@ export function TokenSelect({ tokens, balances, value, onChange }: {
       {open && (
         <>
           <button aria-label="Close token list" onClick={() => setOpen(false)} className="fixed inset-0 z-40 cursor-default" />
-          <div className="chunky absolute right-0 z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-card p-2">
+          <div className="chunky absolute left-0 z-50 mt-1 w-72 max-w-[calc(100vw-4rem)] rounded-xl bg-card p-2 sm:left-auto sm:right-0">
             <div className="flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5">
               <Search size={12} className="shrink-0 text-muted-foreground" />
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stocks…"

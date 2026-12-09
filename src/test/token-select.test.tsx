@@ -23,6 +23,7 @@ describe("Swap token picker", () => {
     expect(addrs.size).toBe(B20_TOKENS.length);
     expect(syms.size).toBe(B20_TOKENS.length);
     expect(B20_TOKENS.length).toBeGreaterThan(250);
+    for (const token of B20_TOKENS) expect(token.address).toMatch(/^0x[0-9a-fA-F]{40}$/);
     for (const s of ["AAPLc", "AMZNc", "NVDAc", "TSLAc", "DISc", "GOOGLc", "METAc"]) expect(syms.has(s)).toBe(true);
   });
 
