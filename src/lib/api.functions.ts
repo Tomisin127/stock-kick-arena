@@ -136,14 +136,16 @@ export const recordSwap = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }) => {
     const { db, player } = await verify(data.id, data.key);
-    const { createPublicClient, http, decodeEventLog, erc20Abi, formatUnits } = await import("viem");
+    const { createPublicClient, http, decodeEventLog, decodeFunctionData, erc20Abi, formatUnits } = await import("viem");
     const { base: chain } = await import("viem/chains");
-    const { UNI_ROUTER, WETH, USDC } = await import("@/lib/defi");
+    const { UNI_ROUTER, WETH, USDC, uniRouterAbi } = await import("@/lib/defi");
     const client = createPublicClient({ chain, transport: http("https://mainnet.base.org") });
     const hash = data.txHash as `0x${string}`;
     const [tx, rc] = await Promise.all([client.getTransaction({ hash }), client.waitForTransactionReceipt({ hash, timeout: 30_000 })]);
     if (rc.status !== "success" || !tx.to) throw new Error("Transaction failed");
     if (tx.to.toLowerCase() !== UNI_ROUTER.toLowerCase()) throw new Error("Not a Uniswap swap");
+    const routerCall = decodeFunctionData({ abi: uniRouterAbi, data: tx.input });
+    if (routerCall.functionName !== "exactInput" && routerCall.functionName !== "exactInputSingle") throw new Error("Not a supported Uniswap swap");
     const from = tx.from.toLowerCase();
     const stocks = new Map(B20_TOKENS.map((t) => [t.address.toLowerCase(), t]));
     let usdIn = 0;

@@ -2,11 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { encodeFunctionData, erc20Abi, formatUnits, parseUnits } from "viem";
+import { encodeFunctionData, erc20Abi, formatUnits, parseUnits, zeroAddress } from "viem";
 import { recordSwap } from "@/lib/api.functions";
 import { B20_TOKENS, B20_DECIMALS } from "@/lib/b20";
 import { baseClient, useWalletStocks } from "@/lib/wallet-stocks";
-import { UNI_QUOTER, UNI_ROUTER, USDC, USDC_DECIMALS, WETH, quoterAbi, uniRouterAbi } from "@/lib/defi";
+import { buildUniRouteCandidates, UNI_FACTORY, UNI_QUOTER, UNI_ROUTER, USDC, USDC_DECIMALS, WETH, quoterAbi, uniFactoryAbi, uniPoolKey, uniRouterAbi } from "@/lib/defi";
 import type { Profile } from "@/lib/profile";
 import type { Wallet } from "@/components/GameApp";
 
@@ -14,8 +14,6 @@ type Hex = `0x${string}`;
 export type Token = { symbol: string; name: string; address: Hex; decimals: number; color: string; isEth?: boolean };
 const ETH: Token = { symbol: "ETH", name: "Ether", address: WETH, decimals: 18, color: "#627eea", isEth: true };
 const USDC_T: Token = { symbol: "USDC", name: "USD Coin", address: USDC, decimals: USDC_DECIMALS, color: "#2775ca" };
-const FEES = [500, 3000, 10000] as const;
-
 export function SwapPanel({ wallet, profile }: { wallet: Wallet | null; profile: Profile }) {
   const qc = useQueryClient();
   const record = useServerFn(recordSwap);
@@ -59,16 +57,57 @@ export function SwapPanel({ wallet, profile }: { wallet: Wallet | null; profile:
     enabled: !!owner && parsedIn > 0n && from.symbol !== to.symbol,
     refetchInterval: 15_000,
     queryFn: async () => {
-      for (const fee of FEES) {
-        try {
-          const r = await baseClient.simulateContract({
-            address: UNI_QUOTER, abi: quoterAbi, functionName: "quoteExactInputSingle",
-            args: [{ tokenIn: from.address, tokenOut: to.address, amountIn: parsedIn, fee, sqrtPriceLimitX96: 0n }],
-          });
-          if (r.result[0] > 0n) return { out: r.result[0], fee };
-        } catch { /* no pool at this fee tier */ }
+      const routes = buildUniRouteCandidates(from.address, to.address);
+      const edges = new Map<string, { tokenIn: Hex; tokenOut: Hex; fee: number }>();
+      for (const route of routes) {
+        for (let i = 0; i < route.fees.length; i += 1) {
+          const tokenIn = route.tokens[i];
+          const tokenOut = route.tokens[i + 1];
+          const fee = route.fees[i];
+          if (!tokenIn || !tokenOut || fee === undefined) continue;
+          const key = uniPoolKey(tokenIn, tokenOut, fee);
+          if (!edges.has(key)) edges.set(key, { tokenIn, tokenOut, fee });
+        }
       }
-      throw new Error("No Uniswap pool for this pair");
+      const edgeList = [...edges.entries()];
+      const pools = await baseClient.multicall({
+        allowFailure: true,
+        contracts: edgeList.map(([, edge]) => ({
+          address: UNI_FACTORY, abi: uniFactoryAbi, functionName: "getPool", args: [edge.tokenIn, edge.tokenOut, edge.fee],
+        })),
+      });
+      const activeEdges = new Set<string>();
+      pools.forEach((result, index) => {
+        const edge = edgeList[index];
+        if (edge && result.status === "success" && result.result.toLowerCase() !== zeroAddress.toLowerCase()) {
+          activeEdges.add(edge[0]);
+        }
+      });
+      const viableRoutes = routes.filter((route) => {
+        for (let i = 0; i < route.fees.length; i += 1) {
+          const tokenIn = route.tokens[i];
+          const tokenOut = route.tokens[i + 1];
+          const fee = route.fees[i];
+          if (!tokenIn || !tokenOut || fee === undefined || !activeEdges.has(uniPoolKey(tokenIn, tokenOut, fee))) return false;
+        }
+        return true;
+      });
+      const outcomes = await Promise.allSettled(viableRoutes.map(async (route) => {
+        const result = await baseClient.simulateContract({
+          address: UNI_QUOTER, abi: quoterAbi, functionName: "quoteExactInput", args: [route.path, parsedIn],
+        });
+        return { out: result.result[0], route };
+      }));
+      const validQuotes: { out: bigint; route: (typeof routes)[number] }[] = [];
+      for (const outcome of outcomes) {
+        if (outcome.status === "fulfilled" && outcome.value.out > 0n) validQuotes.push(outcome.value);
+      }
+      const best = validQuotes.reduce<{ out: bigint; route: (typeof routes)[number] } | null>(
+        (current, candidate) => current === null || candidate.out > current.out ? candidate : current,
+        null,
+      );
+      if (!best) throw new Error("No active Uniswap route for this pair");
+      return best;
     },
   });
 
@@ -83,8 +122,8 @@ export function SwapPanel({ wallet, profile }: { wallet: Wallet | null; profile:
         const cur = await baseClient.readContract({ address: from.address, abi: erc20Abi, functionName: "allowance", args: [owner, UNI_ROUTER] });
         if (cur < parsedIn) await wallet.send(from.address, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [UNI_ROUTER, parsedIn] }));
       }
-      const data = encodeFunctionData({ abi: uniRouterAbi, functionName: "exactInputSingle",
-        args: [{ tokenIn: from.address, tokenOut: to.address, fee: quote.data.fee, recipient: owner, amountIn: parsedIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0n }] });
+      const data = encodeFunctionData({ abi: uniRouterAbi, functionName: "exactInput",
+        args: [{ path: quote.data.route.path, recipient: owner, amountIn: parsedIn, amountOutMinimum: minOut }] });
       const hash = await wallet.send(UNI_ROUTER, data, from.isEth ? parsedIn : undefined);
       setMsg({ text: "Counting your points…" });
       const r = await record({ data: { id: profile.id, key: profile.key, txHash: hash, fromTicker: from.symbol, toTicker: to.symbol } });
@@ -132,7 +171,8 @@ export function SwapPanel({ wallet, profile }: { wallet: Wallet | null; profile:
           </div>
           <TokenSelect tokens={tokens.filter((t) => t.symbol !== fromSym)} balances={balances} value={toSym} onChange={setToSym} />
         </div>
-        {quote.isError && parsedIn > 0n && <p className="mt-2 text-xs font-bold text-muted-foreground">No Uniswap pool found for this pair on Base.</p>}
+        {quote.data && quote.data.route.tokens.length > 2 && <p className="mt-2 text-right text-xs font-bold text-muted-foreground">Route via {quote.data.route.tokens.slice(1, -1).map((address) => tokens.find((token) => token.address.toLowerCase() === address.toLowerCase())?.symbol ?? "token").join(" → ")}</p>}
+        {quote.isError && parsedIn > 0n && <p className="mt-2 text-xs font-bold text-muted-foreground">No active Uniswap V3 liquidity route was found for this pair on Base.</p>}
       </section>
 
       <button onClick={() => void swap()} disabled={busy || !wallet?.authed || parsedIn <= 0n}

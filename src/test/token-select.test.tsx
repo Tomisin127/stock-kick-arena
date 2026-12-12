@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TokenSelect, type Token } from "@/components/SwapPanel";
 import { B20_TOKENS } from "@/lib/b20";
+import { buildUniRouteCandidates, USDC, WETH } from "@/lib/defi";
 
 const tokens: Token[] = [
   { symbol: "ETH", name: "Ether", address: "0x4200000000000000000000000000000000000006", decimals: 18, color: "#627eea", isEth: true },
@@ -43,5 +44,18 @@ describe("Swap token picker", () => {
     const items = screen.getAllByRole("button").filter((b) => /TSLAc|NVDAc/.test(b.textContent ?? ""));
     expect(items.length).toBe(2);
     expect(items[0]?.textContent?.includes("NVDAc")).toBe(true);
+  });
+
+  it("includes USDC intermediary routes in both directions between a stock and ETH", () => {
+    const apple = B20_TOKENS.find((token) => token.ticker === "AAPLc");
+    expect(apple).toBeDefined();
+    if (!apple) return;
+    const stockToEth = buildUniRouteCandidates(apple.address, WETH);
+    const ethToStock = buildUniRouteCandidates(WETH, apple.address);
+    const stockRoutes = stockToEth.filter((route) => route.tokens.length === 3 && route.tokens[1]?.toLowerCase() === USDC.toLowerCase());
+    const ethRoutes = ethToStock.filter((route) => route.tokens.length === 3 && route.tokens[1]?.toLowerCase() === USDC.toLowerCase());
+    expect(stockRoutes).toHaveLength(16);
+    expect(ethRoutes).toHaveLength(16);
+    expect(stockRoutes.every((route) => route.fees.length === 2)).toBe(true);
   });
 });

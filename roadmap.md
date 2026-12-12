@@ -1,7 +1,7 @@
-# Current request
+# Current request: routed stock swaps
 
-- [x] Add a wallet-address copy icon.
-- [x] Include Base's listed stocks in the swap picker.
-- [x] Discover listed Aave reserves, Aerodrome pools, and Morpho vaults.
-- [x] Adapt navigation, token selection, and pool layouts to phone and desktop widths.
-- [ ] Verify signed-in wallet copying and real transactions — blocked by Privy sign-in and a funded wallet.
+- [x] Diagnose why stock-to-ETH swaps report no pool.
+- [x] Find active pools and quote routes through USDC/WETH where available.
+- [x] Execute routed swaps and accept them in verified rank recording.
+- [ ] Run tests and validate live Base quotes.
+- [ ] Verify a signed-in wallet transaction — blocked by Privy sign-in and a funded wallet.
