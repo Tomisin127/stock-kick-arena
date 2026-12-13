@@ -1,6 +1,10 @@
 // Real Base DeFi integrations used for one-click deposits from the game.
 import { encodePacked, parseAbi } from "viem";
 
+export function requireSuccessfulTransaction(receipt: { status: "success" | "reverted" }) {
+  if (receipt.status !== "success") throw new Error("Transaction failed on Base. No payment or deposit was completed.");
+}
+
 export const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" as const; // Base USDC
 export const USDC_DECIMALS = 6;
 export const AAVE_POOL = "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5" as const;

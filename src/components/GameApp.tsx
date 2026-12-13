@@ -5,7 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { base } from "viem/chains";
 import { parseEther } from "viem";
 import { PRIVY_APP_ID } from "@/lib/config";
-import { STOCKS, GAME_CREATOR, KICK_USD, type Stock } from "@/lib/stocks";
+import { STOCKS, GAME_CREATOR, KICK_USD, stockForTicker, type Stock } from "@/lib/stocks";
+import { requireSuccessfulTransaction } from "@/lib/defi";
 import { Pitch } from "@/components/game/Pitch";
 import { unlock, startMusic } from "@/lib/audio";
 import { ProfileGate } from "@/components/ProfileGate";
@@ -54,21 +55,22 @@ function PrivyBridge({ view }: { view?: View | undefined }) {
       const value = parseEther((KICK_USD / ethPrice.current).toFixed(18));
       const bal = await baseClient.getBalance({ address: embedded.address as `0x${string}` });
       if (bal <= value) throw new Error("Not enough ETH");
-      await embedded.switchChain(base.id).catch(() => {});
+      await embedded.switchChain(base.id);
       const { hash } = await sendTransaction(
         { to: GAME_CREATOR, value, chainId: base.id },
         { address: embedded.address, uiOptions: { showWalletUIs: false } },
       );
+      requireSuccessfulTransaction(await baseClient.waitForTransactionReceipt({ hash }));
       return hash;
     },
     send: async (to, data, value) => {
       if (!embedded) throw new Error("Wallet not ready yet");
-      await embedded.switchChain(base.id).catch(() => {});
+      await embedded.switchChain(base.id);
       const { hash } = await sendTransaction(
         { to, data, ...(value !== undefined ? { value } : {}), chainId: base.id },
         { address: embedded.address, uiOptions: { showWalletUIs: false } },
       );
-      await baseClient.waitForTransactionReceipt({ hash });
+      requireSuccessfulTransaction(await baseClient.waitForTransactionReceipt({ hash }));
       return hash;
     },
   };
@@ -164,7 +166,7 @@ function Game({ wallet, profile }: { wallet: Wallet | null; profile: Profile }) 
     if (screen === "match" && match?.oppLeft) { void finish(1, 0, match.matchId, "pvp", true); leave(); }
   }, [match?.oppLeft, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stockOf = (t: string) => STOCKS.find((s) => s.ticker === t) ?? STOCKS[0]!;
+  const stockOf = stockForTicker;
 
   return (
     <>

@@ -49,8 +49,9 @@ export function step(bodies: Body[]): 0 | 1 | null {
   for (const b of bodies) for (const p of POSTS) collidePost(b, p);
 
   const ball = bodies[bodies.length - 1]!;
-  if (ball.y < PITCH.t - ball.r) return 0;
-  if (ball.y > PITCH.b + ball.r) return 1;
+  const inMouth = ball.x > GOAL.x1 && ball.x < GOAL.x2;
+  if (inMouth && ball.y < PITCH.t - ball.r) return 0;
+  if (inMouth && ball.y > PITCH.b + ball.r) return 1;
   return null;
 }
 
@@ -60,8 +61,8 @@ function walls(b: Body) {
   if (b.x + b.r > PITCH.r) { b.x = PITCH.r - b.r; b.vx = -Math.abs(b.vx) * e; }
   const inMouth = b.team === -1 && b.x > GOAL.x1 && b.x < GOAL.x2;
   if (!inMouth) {
-    if (b.y - b.r < PITCH.t && b.y > PITCH.t - 2) { b.y = PITCH.t + b.r; b.vy = Math.abs(b.vy) * e; }
-    if (b.y + b.r > PITCH.b && b.y < PITCH.b + 2) { b.y = PITCH.b - b.r; b.vy = -Math.abs(b.vy) * e; }
+    if (b.y - b.r < PITCH.t) { b.y = PITCH.t + b.r; b.vy = Math.abs(b.vy) * e; }
+    if (b.y + b.r > PITCH.b) { b.y = PITCH.b - b.r; b.vy = -Math.abs(b.vy) * e; }
   }
 }
 

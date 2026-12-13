@@ -1,4 +1,6 @@
-// Coinbase Tokenized Stocks on Base (simulated stake for now).
+import { B20_TOKENS } from "./b20";
+
+// Practice balls use indicative prices; held stocks use wallet prices.
 export type Stock = { ticker: string; name: string; price: number; color: string };
 
 export const STOCKS: Stock[] = [
@@ -11,6 +13,12 @@ export const STOCKS: Stock[] = [
   { ticker: "GOOGL", name: "Alphabet", price: 165.8, color: "#ea4335" },
   { ticker: "META", name: "Meta", price: 571.5, color: "#0668e1" },
 ];
+
+export function stockForTicker(ticker: string): Stock {
+  const token = B20_TOKENS.find((stock) => stock.ticker === ticker);
+  if (token) return { ticker: token.ticker, name: token.name, color: token.color, price: 0 };
+  return STOCKS.find((stock) => stock.ticker === ticker) ?? { ticker, name: ticker, color: "#d9d9d9", price: 0 };
+}
 
 export const GAME_CREATOR = "0x72110c7117Ee3D0BC77D4682107EA04b02312ED6" as const;
 export const KICK_USD = 0.001;

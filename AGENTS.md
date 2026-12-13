@@ -14,3 +14,6 @@
 - Rank points are computed in the `leaderboard` view (game points + lending points accrued over time); why: one source of truth for tiers.
 - Use the shared B20 registry for wallet scans, swap selection, and pool discovery; why: assets remain consistent across all views.
 - Discover protocol opportunities against actual reserve, pool, and vault listings; why: a stock listing alone does not imply deposit support.
+- Keep Privy's dynamically imported optional dependencies installed when its SDK references them; why: the bundler resolves imports even when that login method is unused.
+- Mark wallet operations successful only after a successful Base receipt and propagate chain-switch errors; why: a submitted transaction can revert.
+- Resolve online stock tickers with the shared registry before practice stocks; why: opponents can hold any listed stock.
